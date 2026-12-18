@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Keytangle</title>
+<meta name="claude:search" content="Keytangle is a finger-twisting keyboard game with 30 levels: hold every highlighted key at the same time before the clock runs out. It starts with one key and ends with ten fingers spread across the keyboard, some covering two keys, some holding Shift, Option and Control. Works with a computer keyboard or a multi-touch on-screen phone keyboard, with beginner to extreme timers, a 10-minute run and practice mode. Bright yellow toy-like look with chunky keycaps.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffd23f,#16140d);--ink:light-dark(#16130b,#fff4d6);--card:light-dark(#fffaf0,#24211a);
+--key:light-dark(#fffdf6,#302c21);--edge:light-dark(#16130b,#000);--acc:light-dark(#2448ff,#7d8eff);
+--tint:light-dark(#dfe5ff,#2b3266);--bad:#ff3d3d;--muted:light-dark(#5b5236,#b9ae8c);
+--band:light-dark(#16130b,#ffd23f);--bandink:light-dark(#ffd23f,#16130b);--down:light-dark(#e6dec6,#433d2c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,.logo,.big-n{font-family:"Lilita One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(36px,5.4vw,52px)}
+h2{font-size:clamp(26px,3.4vw,36px)}
+p{margin:0}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:14px}
+.logo{font-size:30px;margin-right:auto;color:var(--ink);text-decoration:none}
+.logo b{font-weight:400;color:var(--acc)}
+.seg{display:flex;border:3px solid var(--edge);border-radius:12px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;padding:8px 14px;min-height:40px;font-weight:800;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn{font-weight:800;font-size:16px;padding:10px 18px;min-height:44px;border:3px solid var(--edge);border-radius:12px;background:var(--card);color:var(--ink);box-shadow:4px 4px 0 var(--edge);cursor:pointer;transition:transform .06s,box-shadow .06s}
+.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--edge)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.pri{background:var(--acc);color:#fff}
+.btn.big{font-size:20px;padding:14px 26px}
+.deck{background:var(--card);border:3px solid var(--edge);border-radius:20px;box-shadow:8px 8px 0 var(--edge);padding:30px 14px 14px}
+
+/* keyboard */
+.kb{position:relative;width:100%;aspect-ratio:var(--ar);container-type:inline-size;user-select:none;-webkit-user-select:none;touch-action:none}
+.kb[data-dev=phone]{aspect-ratio:auto;height:var(--kh,260px)}
+.k{position:absolute}
+.cap{position:absolute;inset:3px;display:grid;place-items:center;background:var(--key);border:2px solid var(--edge);border-radius:8px;box-shadow:0 3px 0 var(--edge);font-weight:800;font-size:clamp(10px,2.5cqw,19px);line-height:1;transition:transform .05s,background .1s;white-space:nowrap;overflow:hidden}
+.k.m .cap,.k.x .cap{font-size:clamp(8px,1.35cqw,12px);font-weight:700}
+.k.x .cap{opacity:.38}
+.kb[data-dev=phone] .cap{font-size:clamp(14px,5cqw,22px);inset:3px 2px}
+.kb[data-dev=phone] .k.m .cap,.kb[data-dev=phone] .k.x .cap,.kb[data-dev=phone] .k.s .cap{font-size:clamp(13px,3.6cqw,18px)}
+.tg .cap{background:var(--tint);border-color:var(--acc);color:var(--acc);box-shadow:0 3px 0 var(--acc);animation:pulse 1.3s ease-in-out infinite}
+.on .cap{transform:translateY(3px);box-shadow:none;background:var(--down)}
+.tg.on .cap{background:var(--acc);color:#fff;animation:none}
+.bad .cap{background:var(--bad);color:#fff;border-color:var(--edge)}
+@keyframes pulse{50%{box-shadow:0 3px 0 var(--acc),0 0 0 5px color-mix(in srgb,var(--acc) 28%,transparent)}}
+.pair{position:absolute;pointer-events:none;border:3px dashed var(--acc);border-radius:12px}
+.k em{position:absolute;top:-2px;right:0;font:900 11px/1 Nunito,sans-serif;font-style:normal;background:var(--ink);color:var(--bg);border-radius:99px;padding:2px 5px;z-index:2;pointer-events:none}
+.k em:empty{display:none}
+.k.nx .cap{background:var(--acc);color:#fff;animation:pulse .8s ease-in-out infinite}
+.k.done .cap{background:var(--down);color:var(--muted);border-color:var(--acc);box-shadow:none;transform:translateY(3px);animation:none}
+.k.done em{background:var(--acc);color:#fff}
+.trace{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:3}
+.trace polyline,.trace line{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.trace .dn{stroke:var(--acc);stroke-width:5;opacity:.55}
+.trace .hn{stroke:var(--acc);stroke-width:2.5;stroke-dasharray:6 6;opacity:.6}
+.trace .fg{stroke:var(--ink);stroke-width:4;opacity:.35}
+.chip.nx{outline:3px solid var(--acc);outline-offset:2px}
+.pair.two{border-color:var(--bad);border-style:solid}.pair.two i{background:var(--bad)}
+.pair.ok{border-style:solid}
+.pair i{position:absolute;bottom:100%;left:50%;transform:translate(-50%,2px);font:800 11px/1.4 Nunito,sans-serif;background:var(--acc);color:#fff;padding:0 7px;border-radius:99px;white-space:nowrap;font-style:normal}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font-weight:900;font-size:18px;padding:5px 12px;border:2px solid var(--edge);border-radius:10px;background:var(--card);box-shadow:0 3px 0 var(--edge);line-height:1.3;transition:background .1s}
+.chip small{font-size:12px;font-weight:700;opacity:.75;margin-left:4px}
+.chip.on{background:var(--acc);color:#fff}
+.chips .plus{font-weight:900;opacity:.5}
+
+/* home */
+.hero{display:grid;gap:36px;padding-block:20px 56px;align-items:center}
+@media(min-width:960px){.hero{grid-template-columns:minmax(0,.9fr) minmax(0,1.25fr)}}
+.intro{display:grid;gap:18px}
+.intro>p{font-size:17px;max-width:60ch}
+.lbl{font:800 15px Nunito,sans-serif;margin-top:6px}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.mode{text-align:left;border:3px solid var(--edge);border-radius:14px;background:var(--card);padding:10px 14px;cursor:pointer;box-shadow:3px 3px 0 var(--edge);display:grid;gap:1px;min-height:64px}
+.mode b{font-size:17px;font-weight:900}
+.mode span{font-size:13.5px;color:var(--muted)}
+.mode[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.mode[aria-pressed=true] span{color:inherit;opacity:.8}
+.cfg{display:grid;gap:10px;padding:14px 16px;border:3px dashed var(--edge);border-radius:14px;font-size:15px}
+.cfg label{display:flex;align-items:center;gap:10px;font-weight:800;flex-wrap:wrap}
+.cfg input[type=range]{flex:1 1 160px;accent-color:var(--acc);height:28px}
+.cfg input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+.note{font-size:14px;color:var(--muted)}
+.go{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.go span{font-weight:700;color:var(--muted);font-size:15px}
+figure{margin:0;display:grid;gap:14px}
+figure .chips{min-height:44px}
+figcaption{font-weight:800;font-size:15px}
+.band{background:var(--band);color:var(--bandink);padding-block:56px}
+.band .wrap{display:grid;gap:14px}
+.band p{max-width:62ch;opacity:.85}
+.map{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:4px;align-items:end;height:220px;margin-top:18px}
+.lv{height:calc(14px + var(--h)*100%);border:2px solid var(--bandink);border-radius:6px 6px 3px 3px;background:transparent;color:var(--bandink);font-weight:900;font-size:clamp(9px,1.1vw,13px);display:flex;align-items:flex-start;justify-content:center;padding:3px 0 0;cursor:default}
+.lv.r{background:var(--bandink);color:var(--band)}
+.lv.pick{cursor:pointer}
+.lv.pick:hover{background:var(--acc);border-color:var(--acc);color:#fff}
+.bands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;font-weight:800;font-size:14px}
+.bands div{border-top:3px solid var(--bandink);padding-top:6px}
+.how{padding-block:56px;display:grid;gap:22px}
+.steps{display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.steps h3{font:900 19px Nunito,sans-serif;margin:0 0 4px}
+.steps p{color:var(--muted)}
+
+/* play */
+#play{padding-block:8px 28px;display:grid;gap:16px}
+.hud{display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap}
+.stat{display:grid;line-height:1.1}
+.stat small{font-weight:800;font-size:13px;color:var(--muted)}
+.big-n{font-size:clamp(28px,4vw,42px)}
+.hud .acts{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+.hud .btn{padding:8px 14px;font-size:15px}
+.timebar,.hold{height:16px;border:3px solid var(--edge);border-radius:99px;background:var(--card);overflow:hidden}
+.timebar i,.hold i{display:block;height:100%;width:100%;background:var(--ink);transition:width .1s linear}
+.timebar.low i{background:var(--bad)}
+.hold{height:10px;border-width:2px;max-width:320px}
+.hold i{background:var(--acc);width:0;transition:none}
+.prompt{display:grid;gap:12px;min-height:120px;align-content:start}
+
+.tm{position:relative}
+#pen{position:absolute;left:100%;top:10px;margin-left:6px;color:var(--bad);font:900 22px Nunito,sans-serif;opacity:0;pointer-events:none}
+#pen.go{animation:pen .7s ease-out}
+@keyframes pen{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-18px)}}
+#status{font-weight:800;font-size:17px}
+#status.bad{color:var(--bad)}
+#status.good{color:var(--acc)}
+#play.win .deck{animation:pop .35s}
+@keyframes pop{40%{transform:scale(1.015);box-shadow:8px 8px 0 var(--acc)}}
+body.phone #play{min-height:calc(100dvh - 80px);grid-template-rows:auto auto auto 1fr auto;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+body.phone #play .deck{padding:24px 6px 8px;box-shadow:5px 5px 0 var(--edge)}
+body.phone .hud .btn{padding:6px 10px;font-size:14px;min-height:40px}
+body.phone .chip{font-size:16px}
+
+.ov{position:fixed;inset:0;background:rgb(10 8 2/.55);display:grid;place-items:center;padding:20px;z-index:9}
+[hidden]{display:none!important}
+.ov .deck{max-width:460px;width:100%;display:grid;gap:14px;padding:26px}
+.ov .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.ov dl{display:grid;grid-template-columns:auto auto;gap:4px 18px;margin:0;font-size:16px}
+.ov dt{color:var(--muted);font-weight:700}.ov dd{margin:0;font-weight:900;text-align:right}
+@media(max-width:600px){.wrap{padding:0 14px}.logo{font-size:24px}.top{gap:8px}.seg button{padding:6px 10px;font-size:14px;min-height:38px}.map{height:160px;gap:2px}.lv{font-size:0;border-width:1.5px}.hero{padding-top:6px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <a class="logo" href="#" id="logo">Key<b>tangle</b></a>
+  <div class="seg" role="group" aria-label="Device">
+    <button id="dDesk" data-dev="desktop" aria-pressed="true">Computer</button>
+    <button id="dPhone" data-dev="phone" aria-pressed="false">Phone</button>
+  </div>
+  <div class="seg"><button id="snd" aria-pressed="true">Sound</button></div>
+</header>
+
+<main>
+<section id="home">
+  <div class="wrap hero">
+    <div class="intro">
+      <h1 id="h1">Hold every key at once.</h1>
+      <p id="introP">Thirty levels. Level 1 is one key, any key. By level 30 all ten fingers are spread across the keyboard, some covering two keys at once, some pinning Shift, Option and Control. Hold the lit keys together before the clock runs out. Every wrong key costs a second.</p>
+      <h2 class="lbl">Pick your game</h2>
+      <div class="modes" id="games">
+        <button class="mode" data-game="hold"><b>Hold keys</b><span>Press every lit key at once</span></button>
+        <button class="mode" data-game="swipe"><b>Swipe trail</b><span>Drag one finger through the letters in order</span></button>
+      </div>
+      <h2 class="lbl">Pick your clock</h2>
+      <div class="modes" id="modes"></div>
+      <div class="cfg" id="phoneCfg" hidden>
+        <label for="kh">Keyboard height <output id="khv"></output></label>
+        <input type="range" id="kh" min="180" max="400" step="10">
+        <label><input type="checkbox" id="buzz"> Vibrate on touch (Android)</label>
+        <p class="note" id="tpNote">Your phone can't press two keys at once on its own keyboard, so Keytangle draws its own. Your screen reports <b id="tp"></b> touch points, so phone levels top out at that many keys and get harder by spreading them further apart.</p>
+      </div>
+      <p class="note" id="deskCfg">Some keyboards stop sending keys after five or six are held together (it's called ghosting). If a key you're holding doesn't light up, your keyboard isn't sending it: use Shuffle.</p>
+      <div class="go"><button class="btn pri big" id="start">Start level 1</button><span id="best"></span></div>
+    </div>
+    <figure>
+      <div class="deck"><div class="kb" id="demoKb"></div></div>
+      <div class="chips" id="demoChips"></div>
+      <figcaption id="demoCap"></figcaption>
+    </figure>
+  </div>
+
+  <div class="band">
+    <div class="wrap">
+      <h2>Every level asks for more keys</h2>
+      <p id="mapNote">Bar height is how many keys a level asks for. Filled bars are levels you've reached on this device. Switch to Practice to jump straight to any level.</p>
+      <div class="map" id="map"></div>
+      <div class="bands"><div>Warm-up · 1–10</div><div>Stretch · 11–20</div><div>Tangle · 21–30</div></div>
+    </div>
+  </div>
+
+  <div class="wrap how">
+    <h2>How it plays</h2>
+    <div class="steps" id="howHold">
+      <div><h3>Light up every key</h3><p>The target keys pulse blue. Press them all and keep them down. Every wrong key you press costs one second off the clock, turns red and blocks the level until you let go.</p></div>
+      <div><h3>Hold for a beat</h3><p>Once every key is down, hold it until the bar under the keys fills. A dashed box means one finger covers both keys, like R and T. The game checks: on a computer both keys must go down at the same instant, and on a phone a single touch has to sit on the line between them.</p></div>
+      <div><h3>Let go, then go again</h3><p>Release everything to start the next level. You get three Shuffles a run to swap out a chord your hands can't make.</p></div>
+    </div>
+    <h2>Swipe trail</h2>
+    <div class="steps">
+      <div><h3>Follow the numbers</h3><p>Put your finger (or the mouse button) down on key 1 and drag through every numbered key in order without lifting, like a snake eating apples.</p></div>
+      <div><h3>Don't jump ahead</h3><p>Gliding over unlit keys is fine. Crossing the middle of a numbered key before its turn costs one second. The trail is laid out so a straight-ish path never has to.</p></div>
+      <div><h3>Lift and you restart</h3><p>Lifting your finger mid-trail costs one second and sends you back to key 1. Trails grow from 2 letters to 20 and zigzag wider every level.</p></div>
+</div>
+  </div>
+</section>
+
+<section id="play" class="wrap" hidden>
+  <div class="hud">
+    <div class="stat"><small id="band">Warm-up</small><span class="big-n">Level <span id="lvl">1</span><span style="opacity:.45">/30</span></span></div>
+    <div class="stat tm"><small>Time</small><span class="big-n" id="time">5.0</span><b id="pen">−1s</b></div>
+    <div class="stat"><small>Score</small><span class="big-n" id="score">0</span></div>
+    <div class="acts">
+      <button class="btn" id="shuf">Shuffle (3)</button>
+      <button class="btn" id="pauseB">Pause</button>
+    </div>
+  </div>
+  <div class="timebar" id="tbarW"><i id="tbar"></i></div>
+  <div class="prompt">
+    <div class="chips" id="chips"></div>
+    <p id="status" aria-live="polite"></p>
+    <div class="hold"><i id="hbar"></i></div>
+  </div>
+  <div></div>
+  <div class="deck"><div class="kb" id="kb"></div></div>
+</section>
+</main>
+
+<div class="ov" id="ov" hidden><div class="deck" id="ovCard" role="dialog" aria-modal="true"></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const HOLD=400;
+const MOD={ShiftLeft:'Shift',ShiftRight:'Shift',AltLeft:'Alt',AltRight:'Alt',ControlLeft:'Control',ControlRight:'Control'};
+const MODNAME={Shift:'⇧ Shift',Alt:'⌥ Option',Control:'⌃ Control'};
+const L=s=>[...s].map(c=>['Key'+c,c]),D=s=>[...s].map(c=>['Digit'+c,c]);
+const LAYOUT={
+ desktop:[
+  [['Backquote','`'],...D('1234567890'),['Minus','-'],['Equal','='],['Backspace','delete',1.5,'x']],
+  [['Tab','tab',1.5,'x'],...L('QWERTYUIOP'),['BracketLeft','['],['BracketRight',']'],['Backslash','\\']],
+  [['CapsLock','caps lock',1.75,'x'],...L('ASDFGHJKL'),['Semicolon',';'],['Quote',"'"],['Enter','return',1.75,'x']],
+  [['ShiftLeft','shift',2.25,'m'],...L('ZXCVBNM'),['Comma',','],['Period','.'],['Slash','/'],['ShiftRight','shift',2.25,'m']],
+  [['Fn','fn',1,'x'],['ControlLeft','control',1.1,'m'],['AltLeft','option',1.1,'m'],['MetaLeft','command',1.3,'x'],['Space','',4.6,'s'],['MetaRight','command',1.3,'x'],['AltRight','option',1.1,'m'],['ArrowLeft','◀',1,'x'],['ArrowDown','▼',1,'x'],['ArrowRight','▶',1,'x']]
+ ],
+ phone:[
+  D('1234567890'),
+  L('QWERTYUIOP'),
+  [['_','',.5,'gap'],...L('ASDFGHJKL')],
+  [['ShiftLeft','⇧',1.5,'m'],...L('ZXCVBNM'),['Backspace','⌫',1.5,'x']],
+  [['_','',2,'gap'],['Space','space',6,'s']]
+ ]
+};
+function build(rows){
+  const keys=[],by={};let W=0;
+  rows.forEach((r,y)=>{let x=0,prev=null;
+    r.forEach(([code,label,w=1,kind=''])=>{
+      if(kind==='gap'){x+=w;prev=null;return}
+      const k={code,id:MOD[code]||code,label,x,y,w,kind,cx:x+w/2,cy:y+.5};
+      if(prev&&!prev.kind&&!kind)prev.next=k;
+      keys.push(k);by[code]=k;prev=k;x+=w});
+    W=Math.max(W,x)});
+  return{keys,by,W,H:rows.length};
+}
+const BOARDS={desktop:build(LAYOUT.desktop),phone:build(LAYOUT.phone)};
+
+/* [single keys, one-finger pairs, modifiers, key pool tier, min spacing in key widths]
+   tier 0 home row letters, 1 all letters, 2 + digits, 3 + punctuation and space */
+const SPEC=[[1,0,0,0,0],
+ [1,0,0,1,0],[2,0,0,1,3],[3,0,0,1,2.5],[2,0,1,2,3],[3,0,0,2,3],[4,0,0,1,2.5],[3,0,1,2,3],[3,1,0,2,3],[4,0,1,2,3],
+ [5,0,0,2,2.5],[4,1,0,2,3],[4,0,2,2,3],[5,1,0,3,3],[5,0,2,3,2.8],[5,1,1,3,3],[6,0,2,3,2.5],[4,2,1,3,3],[6,1,1,3,3],[5,2,1,3,3],
+ [6,1,2,3,3],[5,2,2,3,3],[6,2,1,3,3],[7,1,2,3,2.8],[6,2,2,3,3.2],[6,2,2,3,3],[5,3,2,3,3],[6,3,1,3,3.2],[5,3,2,3,3.5],[4,3,3,3,4]];
+const MODES=[
+ {id:'beginner',name:'Beginner',t:[5,30],d:'5s a level, rising to 30s'},
+ {id:'intermediate',name:'Intermediate',t:[4,20],d:'4s a level, rising to 20s'},
+ {id:'advanced',name:'Advanced',t:[3,12],d:'3s a level, rising to 12s'},
+ {id:'extreme',name:'Extreme',t:[2,6],d:'2s a level, rising to 6s'},
+ {id:'marathon',name:'10-minute run',total:600,d:'One clock for all 30'},
+ {id:'practice',name:'Practice',d:'No clock, any level'}];
+const lvTime=(m,n)=>Math.round((m.t[0]+(m.t[1]-m.t[0])*(n-1)/29)*2)/2;
+const bandOf=n=>n<=10?'Warm-up':n<=20?'Stretch':'Tangle';
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const touchCap=()=>{const t=navigator.maxTouchPoints;return t>1?Math.min(10,t):5};
+const tierOk=(k,t)=>k.kind==='s'?t>=3:k.kind?false:k.code.startsWith('Key')?(t>0||k.y===2):k.code.startsWith('Digit')?t>=2:t>=3;
+
+function shape(n,dev){
+  let[s,p,m,t,sp]=SPEC[n-1];
+  if(dev==='phone'){m=m?1:0;const f=Math.min(s+p+m,touchCap());p=Math.min(p,Math.max(0,f-m-1));s=Math.max(1,f-m-p);sp*=.72}
+  return{s,p,m,t,sp};
+}
+function count(n,dev){if(n===1)return 1;const{s,p,m}=shape(n,dev);return s+2*p+m}
+
+function gen(n,dev){
+  if(n===1)return{any:true,req:[],mods:[],pairs:[],singles:[]};
+  const{s,p,m,t,sp}=shape(n,dev),B=BOARDS[dev];
+  const mods=dev==='phone'?(m?['Shift']:[]):shuffle(['Shift','Alt','Control']).slice(0,m);
+  let pool=B.keys.filter(k=>tierOk(k,t));
+  if(mods.includes('Control'))pool=pool.filter(k=>!/^Key[WTNQR]$/.test(k.code));
+  const inPool=new Set(pool.map(k=>k.code));
+  for(let a=0;a<800;a++){
+    const r=sp*.92**Math.floor(a/50),used=new Set(),pts=[],pairs=[],singles=[];
+    const far=(x,y)=>pts.every(q=>Math.hypot(q[0]-x,q[1]-y)>=r);
+    let ok=true;
+    for(let i=0;i<p;i++){
+      const c=pool.filter(k=>k.next&&inPool.has(k.next.code)&&!used.has(k.code)&&!used.has(k.next.code)&&far((k.cx+k.next.cx)/2,k.cy));
+      if(!c.length){ok=false;break}
+      const k=pick(c);used.add(k.code);used.add(k.next.code);pts.push([(k.cx+k.next.cx)/2,k.cy]);pairs.push([k.code,k.next.code]);
+    }
+    for(let i=0;ok&&i<s;i++){
+      const c=pool.filter(k=>!used.has(k.code)&&far(k.cx,k.cy));
+      if(!c.length){ok=false;break}
+      const k=pick(c);used.add(k.code);pts.push([k.cx,k.cy]);singles.push(k.code);
+    }
+    if(ok){
+      singles.sort((a,b)=>B.by[a].cx-B.by[b].cx);
+      pairs.sort((a,b)=>B.by[a[0]].cx-B.by[b[0]].cx);
+      return{req:[...mods,...pairs.flat(),...singles],mods,pairs,singles};
+    }
+  }
+  return gen(n-1,dev);
+}
+
+/* ---------- state ---------- */
+const S={set:{mode:'beginner',dev:(matchMedia('(pointer:coarse)').matches&&navigator.maxTouchPoints>0)?'phone':'desktop',kh:260,sound:true,buzz:true,game:'hold'},
+  screen:'home',level:1,ch:null,left:0,hold:0,phase:'play',paused:false,score:0,shuf:3,lt:0,cleared:0,waitT:0,good:false,startLvl:1,times:[]};
+let store={best:{},reached:{desktop:1,phone:1}};
+try{const j=JSON.parse(localStorage.getItem('keytangle.v1')||'null');if(j){store={...store,...j};if(j.set)Object.assign(S.set,j.set)}}catch(e){}
+const save=()=>{try{localStorage.setItem('keytangle.v1',JSON.stringify({...store,set:S.set}))}catch(e){}};
+const M=()=>MODES.find(m=>m.id===S.set.mode)||MODES[0];
+const B=()=>BOARDS[S.set.dev];
+const labelOf=(id,b=B())=>id==='Space'?'Space':MODNAME[id]||(b.by[id]?b.by[id].label:id.replace(/^(Key|Digit)/,''));
+
+/* ---------- sound ---------- */
+let ac;
+function beep(f,d=.09,type='square',v=.04,delay=0){
+  if(!S.set.sound)return;
+  try{ac=ac||new AudioContext();const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();
+    o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}
+}
+
+/* ---------- keyboard drawing ---------- */
+function drawKB(el,dev){
+  const b=BOARDS[dev];el.dataset.dev=dev;el.style.setProperty('--ar',b.W/b.H);
+  el.innerHTML=b.keys.map(k=>`<div class="k${k.kind?' '+k.kind:''}" data-c="${k.code}" style="left:${k.x/b.W*100}%;top:${k.y/b.H*100}%;width:${k.w/b.W*100}%;height:${100/b.H}%"><span class="cap">${k.label.replace('<','&lt;')}</span><em></em></div>`).join('')+`<div class="pairs"></div><svg class="trace" viewBox="0 0 ${b.W} ${b.H}" preserveAspectRatio="none"><polyline class="dn"/><line class="hn" style="display:none"/><polyline class="fg"/></svg>`;
+}
+function markKB(el,ch,dev){
+  const b=BOARDS[dev],req=new Set(ch.req);
+  $$('.k',el).forEach(d=>{d.classList.toggle('tg',req.has(b.by[d.dataset.c].id));d.classList.remove('on','bad','nx','done');d.querySelector('em').textContent=''});
+  clearTrace(el);
+  el.querySelector('.pairs').innerHTML=ch.pairs.map(([a,z])=>{const A=b.by[a],Z=b.by[z];
+    return `<div class="pair" style="left:${A.x/b.W*100}%;top:${A.y/b.H*100}%;width:${(Z.x+Z.w-A.x)/b.W*100}%;height:${100/b.H}%"><i>${dev==='phone'?'1 finger on the line':'1 finger'}</i></div>`}).join('');
+}
+function chipsHTML(ch,dev){
+  if(ch.any)return '<span class="chip" data-ids="*">Any key</span>';
+  const b=BOARDS[dev],out=[];
+  ch.mods.forEach(m=>out.push(`<span class="chip" data-ids="${m}">${MODNAME[m]}</span>`));
+  ch.pairs.forEach(([a,z])=>out.push(`<span class="chip" data-ids="${a} ${z}">${labelOf(a,b)} ${labelOf(z,b)}<small>one finger</small></span>`));
+  ch.singles.forEach(c=>out.push(`<span class="chip" data-ids="${c}">${labelOf(c,b).replace('<','&lt;')}</span>`));
+  return out.join('<span class="plus">+</span>');
+}
+
+/* ---------- input ---------- */
+const down=new Set(),ptr=new Map(),downT={},PAIR_MS=70;
+const heldCodes=()=>S.set.dev==='phone'?new Set([...ptr.values()].flat()):down;
+/* A keyboard reports keys, not fingers. Computer: one finger landing on two keys
+   sends both key-downs within a few ms, so a pair only counts if both went down
+   within PAIR_MS. Phone: each touch is one finger, so a pair only counts when a
+   single touch sits on the line between the two keys. */
+function pairState([a,z]){
+  if(S.set.dev==='phone'){
+    const vals=[...ptr.values()];
+    if(vals.some(v=>v.includes(a)&&v.includes(z)))return'ok';
+    return vals.some(v=>v.includes(a))&&vals.some(v=>v.includes(z))?'two':'';
+  }
+  if(!down.has(a)||!down.has(z))return'';
+  return Math.abs(downT[a]-downT[z])<=PAIR_MS?'ok':'two';
+}
+addEventListener('keydown',e=>{
+  if(S.screen!=='play')return;
+  if(e.code==='Escape'){e.preventDefault();S.paused?resume():pause();return}
+  e.preventDefault();
+  if(S.paused||S.set.dev==='phone'||S.set.game==='swipe'||!e.code||/^(Meta|OS|CapsLock|Fn)/.test(e.code))return;
+  if(!down.has(e.code)){down.add(e.code);downT[e.code]=performance.now();penalize(e.code);paint()}
+},true);
+addEventListener('keyup',e=>{
+  if(/^(Meta|OS)/.test(e.code))down.clear(); /* Mac drops key-ups while Command is held */
+  down.delete(e.code);paint();
+  if(S.screen==='play')e.preventDefault();
+},true);
+addEventListener('blur',()=>{down.clear();ptr.clear();paint();if(S.screen==='play'&&S.phase!=='over'&&!S.paused)pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.screen==='play'&&!S.paused)pause()});
+
+const kb=$('#kb');
+function hit(e){
+  const d=document.elementFromPoint(e.clientX,e.clientY)?.closest('#kb .k');
+  let codes=[];
+  if(d&&!d.classList.contains('x')){
+    const c=d.dataset.c,pr=S.ch?.pairs.find(q=>q.includes(c));codes=[c];
+    if(pr){const r=d.getBoundingClientRect(),rel=(e.clientX-r.left)/r.width;
+      if(pr[0]===c?rel>.6:rel<.4)codes=[...pr]} /* touch sits on the shared line */
+  }
+  const old=ptr.get(e.pointerId)||[];
+  if(old.join()!==codes.join()){ptr.set(e.pointerId,codes);codes.filter(c=>!old.includes(c)).forEach(penalize);
+    if(codes.length&&S.set.buzz&&navigator.vibrate)navigator.vibrate(8);paint()}
+}
+kb.addEventListener('pointerdown',e=>{
+  if(S.screen!=='play'||S.paused)return;
+  if(S.set.game==='swipe'){swDown(e);return}
+  if(S.set.dev!=='phone')return;
+  e.preventDefault();try{kb.setPointerCapture(e.pointerId)}catch(_){}hit(e);
+});
+kb.addEventListener('pointermove',e=>{if(S.set.game==='swipe')swMove(e);else if(ptr.has(e.pointerId))hit(e)});
+const lift=e=>{if(S.set.game==='swipe'){swUp(e);return}if(ptr.delete(e.pointerId))paint()};
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>kb.addEventListener(t,lift));
+kb.addEventListener('touchstart',e=>{if(S.set.dev==='phone'||S.set.game==='swipe')e.preventDefault()},{passive:false});
+kb.addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ---------- game ---------- */
+function penalize(code){
+  if(S.screen!=='play'||S.paused||S.phase!=='play'||!S.ch||S.ch.any||S.set.mode==='practice')return;
+  if(S.ch.req.includes(MOD[code]||code))return;
+  costSecond();
+}
+function costSecond(){
+  if(S.set.mode==='practice'){beep(160,.12,'sawtooth',.05);return}
+  S.left=Math.max(0,S.left-1);S.misses++;beep(160,.12,'sawtooth',.05);
+  const f=$('#pen');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
+}
+function paint(){
+  if(S.screen!=='play'||!S.ch)return;
+  if(S.ch.swipe){paintSwipe();return}
+  const b=B(),codes=heldCodes(),ids=new Set([...codes].map(c=>MOD[c]||c)),ch=S.ch,req=new Set(ch.req);
+  $$('.k',kb).forEach(d=>{const on=codes.has(d.dataset.c);d.classList.toggle('on',on);d.classList.toggle('bad',on&&!ch.any&&!req.has(b.by[d.dataset.c].id))});
+  const ps=ch.pairs.map(pairState),two=ch.pairs.filter((q,i)=>ps[i]==='two');
+  $$('.pair',kb).forEach((d,i)=>{d.classList.toggle('two',ps[i]==='two');d.classList.toggle('ok',ps[i]==='ok')});
+  $$('#chips .chip').forEach(c=>{const want=c.dataset.ids.split(' ');
+    c.classList.toggle('on',want[0]==='*'?ids.size>0:want.length===2?pairState(want)==='ok':ids.has(want[0]))});
+  const extra=ch.any?[]:[...ids].filter(i=>!req.has(i)),miss=ch.any?(ids.size?[]:['*']):ch.req.filter(i=>!ids.has(i));
+  S.good=S.phase==='play'&&!S.paused&&!extra.length&&!miss.length&&!two.length;
+  if(!S.good)S.hold=0;
+  const st=$('#status');let txt,cls='';
+  if(S.phase==='wait'){txt=codes.size?'Cleared. Let go of every key for the next level.':'Next level…';cls='good'}
+  else if(S.phase!=='play')txt='';
+  else if(extra.length){txt='Let go of '+extra.map(i=>labelOf(i)).join(', ');cls='bad'}
+  else if(two.length){const[a,z]=two[0];cls='bad';
+    txt=S.set.dev==='phone'?`That's two fingers on ${labelOf(a)} ${labelOf(z)}. Use one finger, pressed on the line between them.`
+      :`${labelOf(a)} and ${labelOf(z)} went down ${Math.round(Math.abs(downT[a]-downT[z]))}ms apart, so that's two fingers. Let go of both and land one finger across them.`}
+  else if(S.good){txt='Hold it…';cls='good'}
+  else if(ch.any)txt=S.set.dev==='phone'?'Tap and hold any key.':'Press and hold any key.';
+  else if(miss.length===ch.req.length)txt=`Hold all ${ch.req.length} keys down together.`;
+  else txt=`${ch.req.length-miss.length} of ${ch.req.length} down. Still need ${miss.map(i=>labelOf(i)).join(', ')}.`;
+  st.textContent=txt;st.className=cls;
+}
+function show(id){$('#home').hidden=id!=='home';$('#play').hidden=id!=='play';S.screen=id;scrollTo(0,0)}
+function startRun(level=1){
+  S.level=level;S.startLvl=level;S.score=0;S.shuf=3;S.cleared=level-1;S.times=[];S.misses=0;S.paused=false;
+  if(M().total)S.left=M().total;
+  down.clear();ptr.clear();SW.active=false;SW.msg='';document.activeElement?.blur();
+  beep(440,.06,'square',.03);
+  show('play');drawKB(kb,S.set.dev);startLevel();
+}
+function startLevel(){
+  const sw=S.set.game==='swipe';
+  S.ch=sw?genSwipe(S.level,S.set.dev):gen(S.level,S.set.dev);S.hold=0;S.lt=0;S.waitT=0;S.phase='play';
+  if(M().t)S.left=S.lvT=lvTime(M(),S.level);
+  SW.idx=0;SW.pts=[];
+  if(sw){markSwipe(kb,S.ch,S.set.dev,0);$('#chips').innerHTML=swipeChips(S.ch,S.set.dev)}
+  else{markKB(kb,S.ch,S.set.dev);$('#chips').innerHTML=chipsHTML(S.ch,S.set.dev)}
+  $('#lvl').textContent=S.level;$('#band').textContent=bandOf(S.level)+(sw?` · ${S.ch.trail.length}-letter trail`:S.ch.any?'':` · ${S.ch.req.length} keys`);
+  paint();
+}
+function clearLevel(){
+  const n=S.level,timed=S.set.mode!=='practice';
+  S.score+=timed?n*100+Math.max(0,Math.round((8-S.lt)*n*10)):0;
+  S.cleared=n;S.times.push(S.lt);
+  const rk=rKey();if(n+1>(store.reached[rk]||1)){store.reached[rk]=Math.min(30,n+1);save()}
+  beep(660,.08);beep(990,.12,'square',.04,.08);
+  $('#play').classList.add('win');setTimeout(()=>$('#play').classList.remove('win'),360);
+  if(n===30){finish(true);return}
+  S.phase='wait';paint();
+}
+function record(){
+  if(S.set.mode==='practice')return null;
+  const key=bKey(S.set.mode),old=store.best[key]||{lvl:0,score:0};
+  const nb={lvl:Math.max(old.lvl,S.cleared),score:Math.max(old.score,S.score)};
+  store.best[key]=nb;save();return{old,nb};
+}
+function finish(won){
+  S.phase='over';S.hold=0;paint();
+  const r=record(),secs=S.times.reduce((a,b)=>a+b,0);
+  if(won){beep(523,.1);beep(659,.1,'square',.04,.1);beep(784,.1,'square',.04,.2);beep(1047,.25,'square',.04,.3)}
+  else{beep(220,.18,'sawtooth',.04);beep(150,.3,'sawtooth',.04,.16)}
+  const newBest=r&&(S.score>r.old.score||S.cleared>r.old.lvl);
+  ov(`<h2>${won?'All 30. Untangled.':'Time ran out'}</h2>
+   <p>${won?(S.ch.swipe?'You traced every trail in the game. Try a faster clock next.':'You held every chord in the game. Try a faster clock next.'):`Stuck on level ${S.level}: ${S.ch.swipe?`a ${S.ch.trail.length}-letter trail`:S.ch.any?'any key':S.ch.req.length+' keys'}.`}${newBest?' New personal best.':''}</p>
+   <dl><dt>Levels cleared</dt><dd>${S.cleared} / 30</dd><dt>Score</dt><dd>${S.score.toLocaleString()}</dd><dt>${S.ch.swipe?'Slips':'Wrong keys'} (−1s each)</dt><dd>${S.misses}</dd><dt>${S.ch.swipe?'Time tracing':'Time holding chords'}</dt><dd>${secs.toFixed(1)}s</dd>${r?`<dt>Best on ${M().name}</dt><dd>Level ${r.nb.lvl} · ${r.nb.score.toLocaleString()}</dd>`:''}</dl>
+   <div class="row"><button class="btn pri" data-act="again">Play again</button><button class="btn" data-act="home">Home</button></div>`);
+}
+function pause(){if(S.phase==='over')return;S.paused=true;down.clear();ptr.clear();SW.active=false;SW.idx=0;SW.pts=[];SW.msg='';paint();
+  ov(`<h2>Paused</h2><p>Level ${S.level}, ${M().name}. The clock is stopped.</p>
+  <div class="row"><button class="btn pri" data-act="resume">Resume</button><button class="btn" data-act="again">Restart</button><button class="btn" data-act="home">Home</button></div>`)}
+function resume(){S.paused=false;$('#ov').hidden=true;paint()}
+function ov(html){$('#ovCard').innerHTML=html;$('#ov').hidden=false;$('#ovCard button')?.focus()}
+$('#ov').addEventListener('click',e=>{const a=e.target.closest('[data-act]')?.dataset.act;if(!a)return;
+  $('#ov').hidden=true;
+  if(a==='resume')resume();
+  if(a==='again')startRun(S.set.mode==='practice'?S.startLvl:1);
+  if(a==='home')goHome();
+});
+$('#pauseB').onclick=()=>pause();
+$('#shuf').onclick=()=>{
+  if(S.phase!=='play')return;
+  if(S.set.mode!=='practice'){if(S.shuf<=0)return;S.shuf--}
+  const lt=S.lt,left=S.left;startLevel();S.lt=lt;if(M().t)S.left=left;$('#shuf').blur();
+};
+
+function fmt(s){s=Math.max(0,s);return M().total?`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`:s.toFixed(1)}
+function hud(){
+  const m=M();let f=1;
+  if(m.t)f=S.left/S.lvT;else if(m.total)f=S.left/m.total;
+  $('#time').textContent=m.id==='practice'?'∞':fmt(S.left);
+  $('#tbar').style.width=(f*100)+'%';$('#tbarW').classList.toggle('low',m.id!=='practice'&&f<.25);
+  $('#score').textContent=S.score.toLocaleString();
+  const sh=$('#shuf');sh.textContent=m.id==='practice'?'Shuffle':`Shuffle (${S.shuf})`;sh.disabled=m.id!=='practice'&&S.shuf<=0;
+  $('#hbar').style.width=Math.min(100,S.hold/HOLD*100)+'%';
+}
+let last=performance.now(),tickT=0;
+function tick(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(S.screen==='play'&&!S.paused){
+    if(S.phase==='play'){
+      S.lt+=dt;
+      if(S.set.mode!=='practice'){S.left-=dt;
+        const whole=Math.ceil(S.left);if(S.left<3&&whole!==tickT){tickT=whole;beep(880,.04,'square',.02)}
+        if(S.left<=0){S.left=0;finish(false)}}
+      if(S.phase==='play'&&S.good){S.hold+=dt*1000;if(S.hold>=HOLD)clearLevel()}
+    }else if(S.phase==='wait'){
+      S.waitT+=dt;
+      if(S.waitT>.3&&(S.ch.swipe?!SW.active:heldCodes().size===0)){S.level++;startLevel()}
+    }
+    hud();
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ---------- swipe trail ---------- */
+const SW={active:false,id:null,idx:0,pts:[],last:null,wrong:null,msg:'',g:null};
+const rKey=()=>S.set.game==='swipe'?'swipe-'+S.set.dev:S.set.dev;
+const bKey=m=>(S.set.game==='swipe'?'swipe-':'')+S.set.dev+'-'+m;
+const swLen=n=>Math.round(2+(n-1)*18/29);
+function segDist(p,a,b){const dx=b.cx-a.cx,dy=b.cy-a.cy,l=dx*dx+dy*dy||1;
+  const t=Math.max(0,Math.min(1,((p.cx-a.cx)*dx+(p.cy-a.cy)*dy)/l));return Math.hypot(a.cx+t*dx-p.cx,a.cy+t*dy-p.cy)}
+/* Trail keys are distinct, each hop is at least `hop` key-widths long, and no later
+   key sits on the straight line between two earlier keys, so a clean path never
+   has to cut through a key before its turn. */
+function genSwipe(n,dev){
+  const b=BOARDS[dev],len=swLen(n),t=n<=10?1:n<=20?2:3,hop=(1+(n-1)*4/29)*b.W/14.5;
+  const pool=b.keys.filter(k=>!k.kind&&tierOk(k,t));
+  for(let a=0;a<700;a++){
+    const h=hop*.9**Math.floor(a/50),th=a<400?.5:a<650?.32:0,tr=[pick(pool)];
+    while(tr.length<len){const last=tr[tr.length-1];
+      const c=pool.filter(k=>!tr.includes(k)&&Math.hypot(k.cx-last.cx,k.cy-last.cy)>=h&&tr.slice(0,-1).every((q,i)=>segDist(k,q,tr[i+1])>=th));
+      if(!c.length)break;tr.push(pick(c))}
+    if(tr.length===len)return{swipe:true,any:false,trail:tr.map(k=>k.code),req:[],mods:[],pairs:[],singles:[]};
+  }
+  return genSwipe(Math.max(1,n-1),dev);
+}
+function clearTrace(el){const g=el.querySelector('.trace');if(!g)return;
+  g.querySelectorAll('polyline').forEach(x=>x.setAttribute('points',''));g.querySelector('.hn').style.display='none'}
+function markSwipe(el,ch,dev,idx,full){
+  const b=BOARDS[dev],pos={};ch.trail.forEach((c,i)=>pos[c]=i);
+  $$('.k',el).forEach(d=>{const i=pos[d.dataset.c],on=i!==undefined;
+    d.classList.toggle('tg',on);d.classList.toggle('done',on&&i<idx);d.classList.toggle('nx',on&&i===idx&&!full);
+    d.classList.remove('on','bad');d.querySelector('em').textContent=on?i+1:''});
+  el.querySelector('.pairs').innerHTML='';
+  const g=el.querySelector('.trace'),pt=c=>[b.by[c].cx,b.by[c].cy];
+  g.querySelector('.dn').setAttribute('points',(full?ch.trail:ch.trail.slice(0,idx)).map(c=>pt(c).join(',')).join(' '));
+  const hn=g.querySelector('.hn');
+  if(!full&&idx>0&&idx<ch.trail.length){const[a,c]=[pt(ch.trail[idx-1]),pt(ch.trail[idx])];
+    hn.setAttribute('x1',a[0]);hn.setAttribute('y1',a[1]);hn.setAttribute('x2',c[0]);hn.setAttribute('y2',c[1]);hn.style.display=''}
+  else hn.style.display='none';
+  if(full)g.querySelector('.fg').setAttribute('points','');
+}
+const swipeChips=(ch,dev)=>ch.trail.map((c,i)=>`<span class="chip" data-i="${i}">${labelOf(c,BOARDS[dev]).replace('<','&lt;')}</span>`).join('<span class="plus">→</span>');
+function paintSwipe(){
+  const ch=S.ch,n=ch.trail.length,i=SW.idx;
+  markSwipe(kb,ch,S.set.dev,i);
+  $$('#chips .chip').forEach(c=>{const j=+c.dataset.i;c.classList.toggle('on',j<i);c.classList.toggle('nx',j===i&&S.phase==='play')});
+  const st=$('#status'),tap=S.set.dev==='phone'?'Put your finger':'Press the mouse button';let txt,cls='';
+  if(S.phase==='wait'){txt=SW.active?'Trail done. Lift your finger for the next level.':'Next level…';cls='good'}
+  else if(S.phase!=='play')txt='';
+  else if(SW.msg){txt=SW.msg;cls='bad'}
+  else if(!SW.active&&i===0)txt=`${tap} on ${labelOf(ch.trail[0])} (key 1) and drag through all ${n} in order without lifting.`;
+  else{txt=`${i} of ${n}. Next: ${labelOf(ch.trail[i])}.`;cls='good'}
+  st.textContent=txt;st.className=cls;
+}
+const drawFinger=()=>kb.querySelector('.trace .fg')?.setAttribute('points',SW.pts.map(p=>p.join(',')).join(' '));
+function swGeo(){const r=kb.getBoundingClientRect(),b=B();return{r,uw:r.width/b.W,uh:r.height/b.H}}
+const toBoard=(e,g)=>[(e.clientX-g.r.left)/g.uw,(e.clientY-g.r.top)/g.uh];
+function swTest(p){
+  if(S.phase!=='play'||!SW.active)return;
+  const tr=S.ch.trail,b=B(),inKey=(k,f)=>Math.abs(p[0]-k.cx)<=k.w/2*f&&Math.abs(p[1]-k.cy)<=.5*f;
+  if(inKey(b.by[tr[SW.idx]],.92)){
+    SW.idx++;SW.msg='';SW.wrong=null;beep(420+SW.idx*35,.05,'triangle',.06);
+    if(S.set.buzz&&navigator.vibrate)navigator.vibrate(6);
+    if(SW.idx===tr.length){clearLevel();return}
+    paintSwipe();return;
+  }
+  for(let j=SW.idx+1;j<tr.length;j++){const k=b.by[tr[j]];
+    if(inKey(k,.55)){if(SW.wrong!==tr[j]){SW.wrong=tr[j];costSecond();SW.msg=`Too early: ${labelOf(tr[j])} is number ${j+1}. Go around it.`;paintSwipe()}return}}
+  if(SW.wrong&&!inKey(b.by[SW.wrong],.75))SW.wrong=null;
+}
+function swDown(e){
+  if(S.phase!=='play'||SW.active)return;
+  e.preventDefault();try{kb.setPointerCapture(e.pointerId)}catch(_){}
+  SW.active=true;SW.id=e.pointerId;SW.g=swGeo();SW.idx=0;SW.wrong=null;SW.msg='';
+  const p=toBoard(e,SW.g);SW.last=p;SW.pts=[p];swTest(p);drawFinger();paintSwipe();
+}
+function swMove(e){
+  if(!SW.active||e.pointerId!==SW.id)return;
+  const p=toBoard(e,SW.g),q=SW.last,steps=Math.max(1,Math.ceil(Math.hypot(p[0]-q[0],p[1]-q[1])/.12));
+  for(let i=1;i<=steps&&SW.active&&S.phase==='play';i++)swTest([q[0]+(p[0]-q[0])*i/steps,q[1]+(p[1]-q[1])*i/steps]);
+  SW.last=p;SW.pts.push(p);if(SW.pts.length>45)SW.pts.shift();drawFinger();
+}
+function swUp(e){
+  if(!SW.active||e.pointerId!==SW.id)return;
+  SW.active=false;SW.pts=[];drawFinger();
+  if(S.phase==='play'&&SW.idx>0){costSecond();SW.idx=0;SW.msg='You lifted. Back to key 1.'}
+  if(S.screen==='play'&&S.ch?.swipe)paintSwipe();
+}
+$('#games').addEventListener('click',e=>{const b=e.target.closest('[data-game]');if(!b)return;S.set.game=b.dataset.game;save();renderHome()});
+
+/* ---------- home ---------- */
+function goHome(){S.phase='over';show('home');renderHome()}
+function renderHome(){
+  const dev=S.set.dev,m=M();
+  document.body.classList.toggle('phone',dev==='phone');
+  $('#dDesk').setAttribute('aria-pressed',dev==='desktop');$('#dPhone').setAttribute('aria-pressed',dev==='phone');
+  $('#snd').setAttribute('aria-pressed',S.set.sound);$('#snd').textContent=S.set.sound?'Sound':'Muted';
+  $('#modes').innerHTML=MODES.map(o=>`<button class="mode" data-mode="${o.id}" aria-pressed="${o.id===m.id}"><b>${o.name}</b><span>${o.d}</span></button>`).join('');
+  $('#phoneCfg').hidden=dev!=='phone';$('#deskCfg').hidden=dev==='phone';
+  $('#kh').value=S.set.kh;$('#khv').textContent=S.set.kh+'px';$('#buzz').checked=S.set.buzz;$('#tp').textContent=touchCap();
+  document.body.style.setProperty('--kh',S.set.kh+'px');
+  const sw=S.set.game==='swipe';
+  $$('[data-game]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.game===S.set.game));
+  $('#h1').textContent=sw?'Trace every letter in order.':'Hold every key at once.';
+  $('#introP').textContent=sw?'Thirty levels of one-finger trails. Put your finger on key 1 and drag through every numbered key without lifting, like a snake chasing apples. Trails grow from 2 letters to 20 and zigzag further every level. Lifting or cutting through a later key costs a second.':'Thirty levels. Level 1 is one key, any key. By level 30 all ten fingers are spread across the keyboard, some covering two keys at once, some pinning Shift, Option and Control. Hold the lit keys together before the clock runs out. Every wrong key costs a second.';
+  $('#tpNote').hidden=sw;if(sw)$('#deskCfg').hidden=true;
+  const b=store.best[bKey(m.id)];
+  $('#best').textContent=m.id==='practice'?'Practice runs aren\'t scored.':b?`Best on ${m.name}: level ${b.lvl}, ${b.score.toLocaleString()} pts`:`No ${m.name} runs yet on this ${dev==='phone'?'phone':'computer'}.`;
+  const cnt=n=>sw?swLen(n):count(n,dev),reached=store.reached[rKey()]||1,max=Math.max(...Array.from({length:30},(_,i)=>cnt(i+1)));
+  $('#map').innerHTML=Array.from({length:30},(_,i)=>{const n=i+1,c=cnt(n);
+    return `<button class="lv${n<=reached?' r':''}${m.id==='practice'?' pick':''}" data-lv="${n}" style="--h:${(c/max).toFixed(3)}" title="Level ${n}: ${sw?c+' letters':n===1?'any key':c+' keys'}" ${m.id==='practice'?'':'tabindex="-1"'}>${n}</button>`}).join('');
+  const what=sw?'how long each trail is':'how many keys a level asks for';
+  $('#mapNote').textContent=m.id==='practice'?`Bar height is ${what}. Practice is on: tap any bar to play that level with no clock.`:`Bar height is ${what}. Filled bars are levels you've reached on this device. Switch to Practice to jump straight to any level.`;
+  $('#start').textContent='Start level 1';
+  demo(true);
+}
+$('#modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;S.set.mode=b.dataset.mode;save();renderHome()});
+$$('[data-dev]').forEach(b=>b.onclick=()=>{S.set.dev=b.dataset.dev;save();if(S.screen==='play')goHome();else renderHome()});
+$('#snd').onclick=()=>{S.set.sound=!S.set.sound;save();renderHome();beep(660,.06)};
+$('#kh').oninput=e=>{S.set.kh=+e.target.value;$('#khv').textContent=S.set.kh+'px';document.body.style.setProperty('--kh',S.set.kh+'px');save()};
+$('#buzz').onchange=e=>{S.set.buzz=e.target.checked;save()};
+$('#start').onclick=()=>startRun(1);
+$('#map').addEventListener('click',e=>{const b=e.target.closest('[data-lv]');if(b&&S.set.mode==='practice')startRun(+b.dataset.lv)});
+$('#logo').onclick=e=>{e.preventDefault();if(S.screen==='play')pause();else goHome()};
+
+const DEMO=[3,9,14,19,24,30];let di=0,dTimer;
+function demo(redraw){
+  if(S.screen!=='home')return;
+  const dev=S.set.dev,el=$('#demoKb');
+  if(redraw||el.dataset.dev!==dev)drawKB(el,dev);
+  if(S.set.game==='swipe'){const n=DEMO[di++%DEMO.length],ch=genSwipe(n,dev);
+    markSwipe(el,ch,dev,0,true);$('#demoChips').innerHTML=swipeChips(ch,dev);
+    $('#demoCap').textContent=`Level ${n} looks like this: drag through ${ch.trail.length} letters in order.`;
+    clearTimeout(dTimer);dTimer=setTimeout(()=>demo(false),2600);return}
+  const n=DEMO[di++%DEMO.length],ch=gen(n,dev),fingers=ch.mods.length+ch.pairs.length+ch.singles.length;
+  markKB(el,ch,dev);$('#demoChips').innerHTML=chipsHTML(ch,dev);
+  $('#demoCap').textContent=`Level ${n} looks like this: ${ch.req.length} keys${ch.pairs.length?`, ${fingers} fingers`:''}.`;
+  clearTimeout(dTimer);dTimer=setTimeout(()=>demo(false),2600);
+}
+
+function boot(d){
+  if(d&&d.set)Object.assign(S.set,d.set);
+  window.claude?.hot?.snapshot?.(()=>({set:S.set}));
+  renderHome();requestAnimationFrame(tick);
+}
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
